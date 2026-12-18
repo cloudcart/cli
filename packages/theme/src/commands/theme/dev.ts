@@ -163,6 +163,10 @@ export default class ThemeDev extends Command {
     // The upstream origin the proxy forwards to, and the preview query params to arm the session.
     const upstreamOrigin = context.storefrontUrl.replace(/\/$/, '');
     const previewQuery = new URL(preview.previewUrl).searchParams;
+    // Drop `theme_editor=true`: it arms the storefront's theme-EDITOR inspector bridge (the
+    // `cc-editor-overlay` section/block click mask), which belongs in the admin iframe, not in a clean
+    // `theme dev` preview. The draft is still applied from `preview_token` + `theme_version_id` alone.
+    previewQuery.delete('theme_editor');
 
     // Dev-only: the dev storefront on *.ccdev.pro may serve a self-signed cert. Accept it for
     // the proxy's upstream fetches. Scoped to this one long-running dev command.
@@ -174,18 +178,12 @@ export default class ThemeDev extends Command {
 
     // The connected hot-reload clients (SSE).
     const hmrClients = new Set<ServerResponse>();
-    // Whether the preview session has been armed on the browser (so the token stays server-side after).
-    let sessionArmed = false;
 
     const server = createServer((req, res) => {
       void this.handleRequest(req, res, {
         upstreamOrigin,
         previewQuery,
         hmrClients,
-        isArmed: () => sessionArmed,
-        markArmed: () => {
-          sessionArmed = true;
-        },
         injectScript: liveReload === 'off' ? '' : HMR_CLIENT_SCRIPT,
         localHost: displayHost,
       });
@@ -255,8 +253,6 @@ export default class ThemeDev extends Command {
       upstreamOrigin: string;
       previewQuery: URLSearchParams;
       hmrClients: Set<ServerResponse>;
-      isArmed: () => boolean;
-      markArmed: () => void;
       injectScript: string;
       localHost: string;
     },
@@ -279,12 +275,14 @@ export default class ThemeDev extends Command {
 
     const target = new URL(url, opts.upstreamOrigin);
 
-    // Arm the preview session on the first HTML navigation (or until a session cookie exists):
-    // append the preview params so ThemeEditorPreview saves the token+version into the session.
+    // Arm the preview on every HTML navigation: append the preview params to the UPSTREAM target (the
+    // browser never sees them — they go on the fetch URL, not a redirect) so ThemeEditorPreview renders the
+    // draft version and refreshes the session token each time. Appending on every navigation, rather than
+    // once, also rides out the preview session's sliding TTL, so a page opened after an idle pause still
+    // renders the draft. Assets/XHR are theme-version-shared, so they don't need the params.
     const isNavigation =
       (req.method ?? 'GET') === 'GET' && (req.headers.accept ?? '').includes('text/html');
-    const arming = isNavigation && !opts.isArmed();
-    if (arming) {
+    if (isNavigation) {
       opts.previewQuery.forEach((value, key) => target.searchParams.set(key, value));
     }
 
@@ -321,9 +319,7 @@ export default class ThemeDev extends Command {
       return;
     }
 
-    // Any Set-Cookie means the session is (re)armed; stop appending the token to later requests.
     const setCookies = upstream.headers.getSetCookie();
-    if (arming || setCookies.length) opts.markArmed();
 
     // The origin the BROWSER is on — so rewrites target it, not the container's 127.0.0.1. Honour a front
     // proxy's X-Forwarded-Proto/Host (vite-proxy / nginx dev subdomain, possibly HTTPS) when present.
