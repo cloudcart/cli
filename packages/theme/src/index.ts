@@ -1,2 +1,15 @@
-// Theme commands will be implemented in Phase 3
-export {};
+export { default as ThemeList } from './commands/theme/list.js';
+export { default as ThemeInfo } from './commands/theme/info.js';
+export { default as ThemePull } from './commands/theme/pull.js';
+export { default as ThemePackage } from './commands/theme/package.js';
+export { default as ThemePush } from './commands/theme/push.js';
+export { default as ThemePublish } from './commands/theme/publish.js';
+export { default as ThemeDelete } from './commands/theme/delete.js';
+export { default as ThemeRename } from './commands/theme/rename.js';
+export { default as ThemeDuplicate } from './commands/theme/duplicate.js';
+export { default as ThemeOpen } from './commands/theme/open.js';
+export { default as ThemeCheck } from './commands/theme/check.js';
+export { default as ThemeShare } from './commands/theme/share.js';
+export { default as ThemeDev } from './commands/theme/dev.js';
+export { default as ThemeInit } from './commands/theme/init.js';
+export { default as ThemeConsole } from './commands/theme/console.js';
